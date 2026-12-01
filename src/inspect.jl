@@ -10,41 +10,28 @@ function is_htmx(req)
     return HTTP.hasheader(req, "HX-Request")
 end
 
-function get_bonito_session(session_id)
-    @info "getting" session_id
-    return Bonnie.lookup(BONNIE[].context.sessions, session_id)
-end
-
-# The id of the root session created for this request's page, which owns the
-# page's websocket. Fragments rendered for later htmx requests attach to it
-# via the Bonito-Session-ID header.
-current_root_session_id() = Bonnie.CURRENT_PAGE[].root.id
-
-function render_subsession_html(parent, app)
-    sub = Bonito.Session(parent)
-    dom = Bonito.session_dom(sub, app)
-    html = sprint(io -> show(io, MIME"text/html"(), dom))
-    Bonito.mark_displayed!(sub)
-    return html
-end
-
-function htmx_bonito_helper(cb, req, app)
+function render_inspect_plot(render_template, req, app)
+    cache_control = "Cache-Control" => "no-store"
     if is_htmx(req)
-        sid = HTTP.header(req, "Bonito-Session-ID", "")
-        parent = isempty(sid) ? nothing : get_bonito_session(sid)
-        if parent === nothing
-            @info "new parent"
-            app_html = Bonnie.app_html(app)
-            new_parent_sid = current_root_session_id()
-            app_html *= "<script>window.current_bonito_session_id = \"$new_parent_sid\";</script>\n"
-        else
-            @info "old parent"
-            app_html = render_subsession_html(parent, app)
+        id = HTTP.header(req, "X-Bonnie-Page", "")
+        try
+            fragment = Bonnie.attach_page(Bonnie.current_embedding(), id) do page
+                Bonnie.app_html(page, app)
+            end
+            return Oxygen.html(fragment; headers = [cache_control])
+        catch err
+            err isa Bonnie.PageUnavailable || rethrow()
+            return HTTP.Response(err.status, [cache_control, "HX-Refresh" => "true"])
         end
-        return app_html
-    else
-        app_html = Bonnie.app_html(app)
-        return cb(app_html, current_root_session_id())
+    end
+
+    return Bonnie.render_page() do page
+        # Keep the websocket's bootstrap outside the plot panel htmx replaces.
+        bootstrap = Bonnie.head_content(page)
+        fragment = Bonnie.app_html(page, app)
+        response = render_template(bootstrap, fragment, Bonnie.page_id(page))
+        HTTP.setheader(response, cache_control)
+        return response
     end
 end
 
@@ -80,15 +67,16 @@ end
             items=items
         )
     end
-    htmx_bonito_helper(req, app) do app_html, sid
+    render_inspect_plot(req, app) do bootstrap, plot_html, page_id
         items = eachindex(item_bank)
 
         return templates["inspect/inspect_items.html"](
             init=Dict(
-                "sid" => sid,
+                "bonnie_bootstrap" => bootstrap,
+                "page_id" => page_id,
                 "item_bank" => item_bank,
                 "question_bank" => question_bank,
-                "plot_html" => app_html,
+                "plot_html" => plot_html,
                 "items" => items,
                 "test" => test
             )
@@ -135,7 +123,7 @@ end
         )
     end
 
-    htmx_bonito_helper(req, app) do app_html, sid
+    render_inspect_plot(req, app) do bootstrap, plot_html, page_id
         rows = [
             (item = item, options = inspect_response_options(item_bank, item))
             for item in eachindex(item_bank)
@@ -143,10 +131,11 @@ end
 
         return templates["inspect/inspect_outcomes.html"](
             init=Dict(
-                "sid" => sid,
+                "bonnie_bootstrap" => bootstrap,
+                "page_id" => page_id,
                 "item_bank" => item_bank,
                 "question_bank" => question_bank,
-                "plot_html" => app_html,
+                "plot_html" => plot_html,
                 "rows" => rows,
                 "test" => test
             )

@@ -29,5 +29,5 @@ Environment variables:
 Several things do not work on those two banks today. The tests still drive
 them and record the result with `@test_broken`; `test/known_broken.jl` lists
 each one with its cause. `CATSERVE_E2E_DATASETS=dummy8_4pl_dimd` runs the same
-tests against a unidimensional bank, where everything except the playback
-plot's interactivity passes.
+tests against a unidimensional bank, including recorded playback and plot
+interaction.

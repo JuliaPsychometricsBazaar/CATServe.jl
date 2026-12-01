@@ -26,14 +26,6 @@ const KNOWN_BROKEN = Dict(
 
 known_broken(value, feature) = get(KNOWN_BROKEN, (value, feature), nothing)
 
-# The summary's playback plot renders correctly but ignores input, on every
-# bank: the inspect plots, rendered inside a request, zoom on scroll, while
-# this one -- a root session built inside the CAT websocket handler, after
-# which that handler returns -- never redraws. Not dataset-specific, so it is
-# its own flag rather than a KNOWN_BROKEN entry.
-const PLAYBACK_INTERACTION_BROKEN =
-    "the summary playback plot's Bonito session does not respond to input"
-
 # A known-broken path is waited on only briefly: the full plot budget would be
 # two minutes of watching nothing happen.
 broken_timeout() = parse(Int, get(ENV, "CATSERVE_E2E_BROKEN_TIMEOUT", "20000"))

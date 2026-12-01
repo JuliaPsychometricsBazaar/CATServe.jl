@@ -36,21 +36,22 @@ URIs = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
 WGLMakie = "276b4fcb-3e11-5398-bf8b-a0c2d153d008"
 
 [sources]
-Bonnie = {url = "https://github.com/frankier/Bonnie.jl"}
-Oxygen = {url = "https://github.com/frankier/Oxygen.jl", rev = "http-2"}
+Bonnie = {url = "https://github.com/frankier/Bonnie.jl", rev = "64afd4c5a868b3de19a85bc15a45e1edbce349a0"}
 # Browser driver for the end-to-end suite (test-only); not registered yet.
 Playwright = {url = "https://github.com/frankier/playwright-julia"}
 
 [compat]
-Bonito = "5.1"
-HTTP = "2.4"
-Oxygen = "1.10"
+Bonito = "~5.3.0"
+HTTP = "2.16"
+Oxygen = "1.11"
 PNGFiles = "0.4"
 Playwright = "0.1"
 Profile = "1"
 Sockets = "1"
 Test = "1"
 URIs = "1.5.1"
+WGLMakie = "0.13.17"
+julia = "1.11"
 
 [extras]
 PNGFiles = "f57f5aa1-a3ce-4bc8-8ab9-96f992907883"

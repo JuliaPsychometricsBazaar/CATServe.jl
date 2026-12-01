@@ -90,9 +90,21 @@ end
 
 @get "/test" function test(req)
     query = HTTP.URI(req.target).query
-    @info "test" queryparams(req) query
+    params = queryparams(req)
+    @info "test" params query
 
-    return templates["test.html"](init=Dict("query" => query))
+    if !haskey(params, "record")
+        return templates["test.html"](init=Dict("query" => query, "bonnie_bootstrap" => ""))
+    end
+    return Bonnie.render_page() do page
+        templates["test.html"](
+            init=Dict(
+                "query" => query * "&bonnie_page=" * Bonnie.page_id(page),
+                "bonnie_bootstrap" => Bonnie.head_content(page),
+            ),
+            headers=["Cache-Control" => "no-store"],
+        )
+    end
 end
 
 #end
@@ -269,17 +281,25 @@ function handle_ws(ws)
         ability_end = parse(form.ability_end),
         results_end = parse(form.results_end),
         record = parse(form.record),
+        playback_page = Base.get(params, "bonnie_page", ""),
         results_cont = parse(form.results_cont),
         answer_cont = parse(form.answer_cont),
     )
     run_cat_ws(ws, cat_rules, dataset, question_bank, display_prefs)
 end
 
-@websocket "/test-ws" function test_ws(ws::WebSocket)
-    handle_ws(ws)
+@get "/test-ws" function test_ws(req::HTTP.Request)
+    HTTP.WebSockets.isupgrade(req) || return HTTP.Response(426, ["Upgrade" => "websocket"])
+    stream = req.context[:stream]
+    HTTP.WebSockets.upgrade(handle_ws, stream)
+    # The upgrade already sent the handshake and closed the HTTP write side.
+    return stream.response
 end
 
 function serve_cat(; middleware=[], kwargs...)
+    if !isopen(BONNIE[])
+        BONNIE[] = Bonnie.setup!(Val(:oxygen); app=@__MODULE__)
+    end
     serve(; middleware=[BONNIE[].middleware, middleware...], kwargs...)
 end
 

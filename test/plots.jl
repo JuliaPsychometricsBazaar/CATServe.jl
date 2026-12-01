@@ -43,9 +43,9 @@ end
 
 distinct_colours(png::Vector{UInt8}) = length(Set(vec(PNGFiles.load(IOBuffer(png)))))
 
-# Measured on the Bonnie/Playwright examples: ~120 distinct colours while
-# Bonito is still loading, well over a thousand once a Makie figure is up.
-const PAINTED_COLOURS = 500
+# The loading state has about 120 colours. A rendered single-item heatmap
+# can have only about 350 because it uses a discrete colour palette.
+const PAINTED_COLOURS = 250
 
 """
     wait_painted(page; timeout) -> (painted::Bool, colours::Int)
@@ -89,27 +89,6 @@ wait_swapped(page, before; timeout = plot_timeout()) =
         marker !== nothing && marker != before
     end
 
-# Zoom the plot under the cursor. WGLMakie's canvas listeners forward `wheel`
-# to Julia as a scroll and `mousemove` as the cursor position, and Makie's
-# scroll zoom needs both: it zooms around the last cursor position it was
-# told about. The wheel is repeated because one notch of zoom can be too
-# little to shift a pixel.
-const ZOOM_JS = """
-(el) => {
-  const r = el.getBoundingClientRect();
-  const x = r.left + r.width / 2, y = r.top + r.height * 0.35;
-  el.dispatchEvent(new MouseEvent('mousemove', {bubbles: true, clientX: x, clientY: y}));
-  setTimeout(() => {
-    for (let i = 0; i < 6; i++) {
-      setTimeout(() => el.dispatchEvent(new WheelEvent('wheel', {
-        bubbles: true, cancelable: true, clientX: x, clientY: y,
-        deltaY: -120, deltaMode: 0,
-      })), 60 * i);
-    }
-  }, 120);
-}
-"""
-
 """
     check_plot_update!(act!, page; label)
 
@@ -132,16 +111,23 @@ function check_plot_update!(act!, page; label::AbstractString)
 end
 
 """
-    interact_with_plot!(page, before; timeout) -> Bool
+    interact_with_plot!(page, before; timeout, vertical_position) -> Bool
 
 Drive the plot like a user would and report whether the picture changed.
 `before` is a fingerprint taken while the plot was at rest.
 """
-function interact_with_plot!(page, before; timeout = 20_000)
+function interact_with_plot!(page, before; timeout = 20_000, vertical_position = 0.35)
     canvas = first(locator(page, "canvas"; strict = false))
-    # A real click first, so a real pointer is over the canvas.
-    click!(canvas)
-    evaluate(canvas, ZOOM_JS)
+    scroll_into_view_if_needed!(canvas)
+    x, y = evaluate(canvas, """
+        (el, position) => {
+          const r = el.getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height * position];
+        }
+        """, vertical_position)
+    # Makie zooms around the last cursor position it received from the canvas.
+    mouse_move!(page, x, y)
+    mouse_wheel!(page, 0, -720)
     return retry_until(; timeout, interval = 400, on_timeout = :false) do
         plot_fingerprint(page) != before
     end

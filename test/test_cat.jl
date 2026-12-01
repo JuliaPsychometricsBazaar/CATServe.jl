@@ -70,11 +70,10 @@ const NITEMS = 5
             painted || @warn "playback plot never painted" value colours
             @test painted
 
-            # Zooming it ought to redraw, the way the inspect plots do.
+            # Target the top axis of the three-panel playback figure.
             at_rest = plot_fingerprint(page)
             @test plot_is_stable(page, at_rest)
-            @info "known broken: playback plot interaction" value PLAYBACK_INTERACTION_BROKEN
-            @test_broken interact_with_plot!(page, at_rest)
+            @test interact_with_plot!(page, at_rest; vertical_position = 0.15)
         end
     end
 end

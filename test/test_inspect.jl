@@ -8,7 +8,7 @@
     @testset "item bank plot" begin
         with_test_page(BROWSER, "$BASE/"; name = "inspect-items-$value") do page
             select_dataset!(page, value)
-            click!(inspect_button(page))
+            click!(inspect_button(page); timeout = plot_timeout())
             # /inspect redirects the whole config form down to just ?test=…
             expect(page; to_have_url = "$BASE/inspect?test=$value")
 
@@ -56,7 +56,7 @@
     @testset "likelihood plot" begin
         with_test_page(BROWSER, "$BASE/inspect?test=$value";
                        name = "inspect-outcomes-$value") do page
-            click!(outcomes_tab(page))
+            click!(outcomes_tab(page); timeout = plot_timeout())
             expect(page; to_have_url = "$BASE/inspect/outcomes?test=$value")
 
             reason = known_broken(value, :outcomes)

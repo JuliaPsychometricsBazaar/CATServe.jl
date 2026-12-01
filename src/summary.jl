@@ -59,11 +59,21 @@ function get_playback(question_bank, ability_estimator, tracked, display_prefs; 
     app = App() do session::Session
         summary_plot(recorder)
     end
-    # Rendered inside the CAT websocket handler, outside any HTTP request
-    # scope, so bring the Bonnie context into scope explicitly; the fragment
-    # becomes a self-contained root session with its own websocket.
-    return Bonnie.with_bonnie(BONNIE[].context) do
-        Bonnie.app_html(app)
+    embedding = BONNIE[].embedding
+    id = display_prefs.playback_page
+    if isempty(id)
+        return Bonnie.render_page(embedding; request = nothing) do page
+            Bonnie.app_html(page, app)
+        end
+    end
+    # The test page loads Bonito before the CAT websocket delivers its summary.
+    try
+        return Bonnie.attach_page(embedding, id) do page
+            Bonnie.app_html(page, app)
+        end
+    catch err
+        err isa Bonnie.PageUnavailable || rethrow()
+        return "<p>The recorded playback is unavailable because its page session expired.</p>"
     end
 end
 

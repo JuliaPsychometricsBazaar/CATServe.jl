@@ -3,7 +3,7 @@
 {% block title %}Inspecting Item Bank (Computer-Adaptive Test Demo){% endblock %}
 
 {% block window_body %}
-  <form hx-get="/inspect/outcomes" hx-target="#plot-panel" hx-headers='js:{"Bonito-Session-ID": current_bonito_session_id}'>
+  <form hx-get="/inspect/outcomes" hx-target="#plot-panel" hx-headers='{"X-Bonnie-Page":"{{ page_id }}"}'>
     <input type="hidden" name="test" value="{{ test }}">
     <div style="display: flex; align-items: flex-start; padding-bottom: 1em">
       <div>
