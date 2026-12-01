@@ -14,7 +14,7 @@ using ComputerAdaptiveTesting
 using ComputerAdaptiveTesting.Aggregators: PointAbilityEstimator
 using Random
 using ItemResponseDatasets: SelectMultipleExact, SelectMultiplePartial, SelectMultiple, PromptedTask, answers
-using FittedItemBanks: ResponseType, item_params
+using FittedItemBanks: ItemResponse, ResponseType, item_params, responses
 using ComputerAdaptiveTesting.Responses
 using ComputerAdaptiveTesting.Responses: add_response!
 using ComputerAdaptiveTesting.Aggregators: TrackedResponses, AbilityIntegrator

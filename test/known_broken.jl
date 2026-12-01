@@ -8,15 +8,6 @@
 # fixed and the testset turns back into a real one.
 
 const KNOWN_BROKEN = Dict(
-    # FittedItemBanks: item_domain(::ItemResponse{<:NominalItemBank}) demands a
-    # `reference_point` keyword that its own caller does not pass, so plotting
-    # any polytomous bank throws UndefKeywordError.
-    ("dummy8_gpcm", :items) =>
-        "FittedItemBanks item_domain(::NominalItemBank) needs a reference_point keyword",
-    # CATServe itself: src/inspect.jl builds BareResponses with Bool values,
-    # which a polytomous bank rejects, so the page is a 500.
-    ("dummy8_gpcm", :outcomes) =>
-        "/inspect/outcomes 500s: BareResponses built with Bool values on a polytomous bank",
     # AdaptiveTestPlots.draw_likelihood indexes a scalar ability as if it were
     # a vector on a VectorContinuousDomain: BoundsError on a MIRT bank.
     ("dummy8_4pl_mirt_dimd", :outcomes) =>

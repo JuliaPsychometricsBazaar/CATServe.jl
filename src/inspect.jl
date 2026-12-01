@@ -107,14 +107,18 @@ end
     ability_integrator = AbilityIntegrator(integrator)
     lh_ability_est = LikelihoodAbilityEstimator()
     prior_ability_est = PosteriorAbilityEstimator(std_normal)
-    bare_responses = BareResponses(ResponseType(item_bank), Int[], Bool[])
+    bare_responses = BareResponses(ResponseType(item_bank))
     for item in eachindex(item_bank)
         name = "item-$item"
         if !(name in keys(params)) || params[name] == "unanswered"
             continue
         end
-        response = params[name] == "correct" ? true : false
-        add_response!(bare_responses, ComputerAdaptiveTesting.Responses.Response(ResponseType(item_bank), item, response))
+        response = inspect_response(item_bank, item, params[name])
+        add_response!(
+            bare_responses,
+            ComputerAdaptiveTesting.Responses.Response(
+                ResponseType(item_bank), item, response),
+        )
     end
 
     tracked_responses = TrackedResponses(bare_responses, item_bank)
@@ -132,7 +136,10 @@ end
     end
 
     htmx_bonito_helper(req, app) do app_html, sid
-        items = eachindex(item_bank)
+        rows = [
+            (item = item, options = inspect_response_options(item_bank, item))
+            for item in eachindex(item_bank)
+        ]
 
         return templates["inspect/inspect_outcomes.html"](
             init=Dict(
@@ -140,11 +147,38 @@ end
                 "item_bank" => item_bank,
                 "question_bank" => question_bank,
                 "plot_html" => app_html,
-                "items" => items,
+                "rows" => rows,
                 "test" => test
             )
         )
     end
+end
+
+function inspect_response_options(item_bank, item)
+    rt = ResponseType(item_bank)
+    ir = ItemResponse(item_bank, item)
+    if rt isa BooleanResponse
+        return [
+            (id = "correct", value = "correct", label = "✔️", response = true),
+            (id = "incorrect", value = "incorrect", label = "❌", response = false),
+        ]
+    end
+    return [
+        (
+            id = "category-$response",
+            value = string(response),
+            label = "Category $response",
+            response = response,
+        )
+        for response in responses(ir)
+    ]
+end
+
+function inspect_response(item_bank, item, value)
+    for option in inspect_response_options(item_bank, item)
+        option.value == value && return option.response
+    end
+    throw(ArgumentError("invalid response '$value' for item $item"))
 end
 
 @get "/preview" function preview(req)

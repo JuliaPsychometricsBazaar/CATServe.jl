@@ -33,6 +33,10 @@ outcome_radio(page, item, outcome) = locator(page, "#item-$item-$outcome")
 toggle_item!(page, item) = click!(locator(page, "label[for=item-$item]"))
 choose_outcome!(page, item, outcome) =
     click!(locator(page, "label[for=item-$item-$outcome]"))
+outcome_choices(page, item) =
+    locator(page, "input[name=item-$item]:not([value=unanswered])"; strict = false)
+choose_outcome_at!(page, item, position) =
+    click!(locator(page, "label[for=$(get_attribute(nth(outcome_choices(page, item), position), "id"))]"))
 
 # The only hx-get links on the inspect items page are the per-item previews.
 preview_link(page, item) = nth(locator(page, "a[hx-get]"; strict = false), item)

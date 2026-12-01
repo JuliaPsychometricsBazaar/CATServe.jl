@@ -76,14 +76,14 @@
 
             # With every item unanswered the likelihood is flat; answering
             # items, and then answering them differently, has to move it.
-            check_plot_update!(page; label = "$value outcomes 1+ 2-") do
-                choose_outcome!(page, 1, "correct")
-                choose_outcome!(page, 2, "incorrect")
+            check_plot_update!(page; label = "$value outcomes 1 first, 2 last") do
+                choose_outcome_at!(page, 1, 1)
+                choose_outcome_at!(page, 2, count(outcome_choices(page, 2)))
                 click!(update_button(page))
             end
-            check_plot_update!(page; label = "$value outcomes 1+ 2- 3+ 4+") do
-                choose_outcome!(page, 3, "correct")
-                choose_outcome!(page, 4, "correct")
+            check_plot_update!(page; label = "$value outcomes 1-4 answered") do
+                choose_outcome_at!(page, 3, 1)
+                choose_outcome_at!(page, 4, 1)
                 click!(update_button(page))
             end
         end
