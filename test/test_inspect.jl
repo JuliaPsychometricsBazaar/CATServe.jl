@@ -6,7 +6,8 @@
 
 @testset "inspect $value" for value in DATASET_VALUES
     @testset "item bank plot" begin
-        with_test_page(BROWSER, "$BASE/"; name = "inspect-items-$value") do page
+        with_test_page(BROWSER, "$BASE/"; name = "inspect-items-$value",
+                       action_timeout = plot_timeout()) do page
             select_dataset!(page, value)
             click!(inspect_button(page); timeout = plot_timeout())
             # /inspect redirects the whole config form down to just ?test=…
@@ -55,7 +56,7 @@
 
     @testset "likelihood plot" begin
         with_test_page(BROWSER, "$BASE/inspect?test=$value";
-                       name = "inspect-outcomes-$value") do page
+                       name = "inspect-outcomes-$value", action_timeout = plot_timeout()) do page
             click!(outcomes_tab(page); timeout = plot_timeout())
             expect(page; to_have_url = "$BASE/inspect/outcomes?test=$value")
 

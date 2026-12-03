@@ -80,6 +80,8 @@ jobs:
           fi
         env:
           CATSERVE_E2E_BROWSER: ${{ matrix.browser }}
+          # Software-rendered WebGL can delay browser actions during redraws.
+          CATSERVE_E2E_PLOT_TIMEOUT: '180000'
           CATSERVE_E2E_ARTIFACTS: ${{ github.workspace }}/e2e-artifacts
 
       - name: Upload failure screenshots

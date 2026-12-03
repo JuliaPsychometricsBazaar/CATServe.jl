@@ -49,7 +49,7 @@ function with_browser(f)
 end
 
 """
-    with_test_page(f, browser, url; name)
+    with_test_page(f, browser, url; name, action_timeout = e2e_timeout())
 
 Open `url` in a fresh page in its own context, run `f(page)`, and assert on the
 way out that the app produced no uncaught page errors. The context is disposed
@@ -58,9 +58,10 @@ afterwards.
 `CATSERVE_E2E_ARTIFACTS` names a directory to dump a screenshot, the console
 log and the page errors into, one subdirectory per `name`.
 """
-function with_test_page(f, browser, url::AbstractString; name::AbstractString)
+function with_test_page(f, browser, url::AbstractString; name::AbstractString,
+        action_timeout = e2e_timeout())
     ctx = new_context(browser)
-    set_default_timeout!(ctx, e2e_timeout())
+    set_default_timeout!(ctx, action_timeout)
     # A cold server renders its first page slowly; navigation gets its own,
     # longer budget.
     set_default_navigation_timeout!(ctx, plot_timeout())

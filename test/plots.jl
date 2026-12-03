@@ -14,31 +14,15 @@ using Playwright
 bonito_ready(page; timeout = plot_timeout()) =
     wait_for_function(page, "() => window.Bonito?.can_send_to_julia() === true"; timeout)
 
-# The 98.css window chrome, the item form and the tab strips are noise for a
-# pixel comparison -- and worse, changing a checkbox would change the
-# screenshot all by itself. Take them out of the layout for the duration of
-# the shot, which also floats the plot up into the viewport.
-const HIDE_CHROME_JS = """
-(hide) => {
-  for (const el of document.querySelectorAll('form, menu, .title-bar')) {
-    el.style.display = hide ? 'none' : '';
-  }
-}
-"""
-
 """
     plot_fingerprint(page) -> Vector{UInt8}
 
-A PNG of the page with everything but the plot hidden. Equal bytes mean the
-plot did not change; different bytes mean it did.
+A PNG of the plot's canvas. Capture only the canvas so that controls,
+scrolling and changes to the surrounding layout do not affect comparisons.
 """
 function plot_fingerprint(page)
-    evaluate(page, HIDE_CHROME_JS, true)
-    try
-        return screenshot_bytes(page)
-    finally
-        evaluate(page, HIDE_CHROME_JS, false)
-    end
+    canvas = first(locator(page, "canvas"; strict = false))
+    return screenshot_bytes(canvas; timeout = plot_timeout())
 end
 
 distinct_colours(png::Vector{UInt8}) = length(Set(vec(PNGFiles.load(IOBuffer(png)))))
@@ -116,7 +100,7 @@ end
 Drive the plot like a user would and report whether the picture changed.
 `before` is a fingerprint taken while the plot was at rest.
 """
-function interact_with_plot!(page, before; timeout = 20_000, vertical_position = 0.35)
+function interact_with_plot!(page, before; timeout = plot_timeout(), vertical_position = 0.35)
     canvas = first(locator(page, "canvas"; strict = false))
     scroll_into_view_if_needed!(canvas)
     x, y = evaluate(canvas, """
@@ -127,7 +111,7 @@ function interact_with_plot!(page, before; timeout = 20_000, vertical_position =
         """, vertical_position)
     # Makie zooms around the last cursor position it received from the canvas.
     mouse_move!(page, x, y)
-    mouse_wheel!(page, 0, -720)
+    mouse_wheel!(page, 0, -120)
     return retry_until(; timeout, interval = 400, on_timeout = :false) do
         plot_fingerprint(page) != before
     end
