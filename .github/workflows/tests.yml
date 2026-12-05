@@ -1,0 +1,95 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # End-to-end browser tests: a real CATServe server driven through Playwright.
+  # Both engines run -- Firefox is the lane that can see the slow-script kill
+  # of WGLMakie's first frame, which Chromium cannot.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+
+      - name: Cache Playwright browsers
+        id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.playwright
+          # Match the registered Playwright.jl version in Project.toml.
+          key: playwright-${{ runner.os }}-jl-0.1.0-${{ matrix.browser }}
+
+      - uses: julia-actions/julia-buildpkg@v1
+
+      # Install browsers from the same registered release as the test suite.
+      # Use a temporary environment because Playwright is a test-only dependency.
+      - name: Install Playwright driver and browsers
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: |
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp=true)
+            Pkg.add(name="Playwright", version=v"0.1.0")
+            using Playwright
+            Playwright.install(; browsers=[ARGS[1]])
+          ' ${{ matrix.browser }}
+
+      - name: Install xvfb (firefox WebGL under a virtual display)
+        # Firefox's `--headless` is hit-or-miss for WebGL — sometimes it
+        # reports a WebGL context but paints only a flat background, which is
+        # just what the pixel assertions guard against. Running headed against
+        # a virtual X server lets Mesa's software GL stack take the whole path
+        # through. Chromium's `--headless` ships SwiftShader and needs none of
+        # this.
+        if: matrix.browser == 'firefox'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
+
+      # The item banks are not in the repository. dummy8 is pure Julia, so this
+      # needs no R install (unlike the vocabiq/mgkt datasets).
+      - name: Generate the dummy8 item banks
+        run: julia --project=. preprocess_item_banks.jl dummy8
+
+      # Firefox runs headed under xvfb so its WebGL stack works; chromium runs
+      # headless as before. Pkg.test() runs directly because xvfb-run must
+      # wrap the julia process itself, which the julia-runtest action cannot
+      # do. Coverage stays off: nothing consumes it, and instrumenting a suite
+      # this heavy is not free.
+      - name: Run the e2e tests
+        run: |
+          if [ "$CATSERVE_E2E_BROWSER" = "firefox" ]; then
+            CATSERVE_E2E_HEADLESS=false xvfb-run -a julia --project=. -e 'using Pkg; Pkg.test()'
+          else
+            julia --project=. -e 'using Pkg; Pkg.test()'
+          fi
+        env:
+          CATSERVE_E2E_BROWSER: ${{ matrix.browser }}
+          # Software-rendered WebGL can delay browser actions during redraws.
+          CATSERVE_E2E_PLOT_TIMEOUT: '180000'
+          CATSERVE_E2E_ARTIFACTS: ${{ github.workspace }}/e2e-artifacts
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts-${{ matrix.browser }}
+          path: e2e-artifacts/
+          if-no-files-found: ignore

@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 
 {% block main %}
-    <script>
-    window.current_bonito_session_id = "{{ sid }}";
-    </script>
+    {{ bonnie_bootstrap |> safe }}
     <div class="window" style="margin: 32px; width: 1000px">
     <div class="title-bar">
         <div class="title-bar-text">

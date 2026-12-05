@@ -3,7 +3,7 @@
 {% block title %}Inspecting Item Bank (Computer-Adaptive Test Demo){% endblock %}
 
 {% block window_body %}
-  <form hx-get="/inspect/outcomes" hx-target="#plot-panel" hx-headers='js:{"Bonito-Session-ID": current_bonito_session_id}'>
+  <form hx-get="/inspect/outcomes" hx-target="#plot-panel" hx-headers='{"X-Bonnie-Page":"{{ page_id }}"}'>
     <input type="hidden" name="test" value="{{ test }}">
     <div style="display: flex; align-items: flex-start; padding-bottom: 1em">
       <div>
@@ -11,26 +11,21 @@
           <thead>
             <tr>
               <th>Item</th>
-              <th>Unanswered</th>
-              <th>Correct</th>
-              <th>Incorrect</th>
+              <th>Response</th>
               <th>Preview</th>
             </tr>
           </thead>
           <tbody>
-            {% for item in items %}
+            {% for row in rows %}
               <tr>
                 <td>
-                  item {{ item }}
+                  item {{ row.item }}
                 </td>
                 <td>
-                  <input type="radio" id="item-{{ item }}-unanswered" name="item-{{ item }}" value="unanswered" checked><label for="item-{{ item }}-unanswered">🤷</label>
-                </td>
-                <td>
-                  <input type="radio" id="item-{{ item }}-correct" name="item-{{ item }}" value="correct"><label for="item-{{ item }}-correct">✔️</label>
-                </td>
-                <td>
-                  <input type="radio" id="item-{{ item }}-incorrect" name="item-{{ item }}" value="incorrect"><label for="item-{{ item }}-incorrect">❌</label>
+                  <input type="radio" id="item-{{ row.item }}-unanswered" name="item-{{ row.item }}" value="unanswered" checked><label for="item-{{ row.item }}-unanswered">🤷 Unanswered</label>
+                  {% for option in row.options %}
+                    <input type="radio" id="item-{{ row.item }}-{{ option.id }}" name="item-{{ row.item }}" value="{{ option.value }}"><label for="item-{{ row.item }}-{{ option.id }}">{{ option.label }}</label>
+                  {% end %}
                 </td>
                 <td>
                   preview

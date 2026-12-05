@@ -56,12 +56,25 @@ end
 
 function get_playback(question_bank, ability_estimator, tracked, display_prefs; recorder)
     WGLMakie.activate!()
-    force_asset_server!(NoServer())
     app = App() do session::Session
-        lh_evolution_interactive(recorder)
+        summary_plot(recorder)
     end
-    app_html = sprint(io-> show(io, MIME"text/html"(), app))
-    return app_html
+    embedding = BONNIE[].embedding
+    id = display_prefs.playback_page
+    if isempty(id)
+        return Bonnie.render_page(embedding; request = nothing) do page
+            Bonnie.app_html(page, app)
+        end
+    end
+    # The test page loads Bonito before the CAT websocket delivers its summary.
+    try
+        return Bonnie.attach_page(embedding, id) do page
+            Bonnie.app_html(page, app)
+        end
+    catch err
+        err isa Bonnie.PageUnavailable || rethrow()
+        return "<p>The recorded playback is unavailable because its page session expired.</p>"
+    end
 end
 
 
@@ -106,6 +119,8 @@ function result_summary(question_bank, ability_estimator, tracked, display_prefs
         </div>
     """
 end
+
+summarise_task(task::AbstractString) = task
 
 function summarise_task(task::PromptedTask)
     "[$(typeof(task.task))] Correct: $(join(task.task.correct, ", ")); Incorrect: $(join(task.task.incorrect, ", ")) $(task.prompt)"

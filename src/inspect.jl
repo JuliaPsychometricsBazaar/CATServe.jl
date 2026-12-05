@@ -1,47 +1,37 @@
 using PsychometricsBazaarBase.Integrators: Integrators
 using ComputerAdaptiveTesting.Aggregators
 using AdaptiveTestPlots: plot_likelihoods
-using ComputerAdaptiveTesting.NextItemRules: mirtcat_quadpts
-using Oxygen.Core.Util: redirect
-using Oxygen.Types: LazyRequest, headers
+using ComputerAdaptiveTesting.Compat.MirtCAT: mirtcat_quadpts
+using Oxygen: redirect
 using HTTP: HTTP
 import URIs
 
 function is_htmx(req)
-    meta = headers(LazyRequest(request=req))
-    return haskey(meta, "HX-Request")
+    return HTTP.hasheader(req, "HX-Request")
 end
 
-function get_bonito_session(context, session_id)
-    @info "getting" session_id
-    bonito_context = context.ext[:bonito_connection]
-    local session = nothing
-    @lock bonito_context.lock begin
-        @info "open sessions" collect(keys(bonito_context.open_connections))
-        if session_id in keys(bonito_context.open_connections)
-            session = bonito_context.open_connections[session_id]
+function render_inspect_plot(render_template, req, app)
+    cache_control = "Cache-Control" => "no-store"
+    if is_htmx(req)
+        id = HTTP.header(req, "X-Bonnie-Page", "")
+        try
+            fragment = Bonnie.attach_page(Bonnie.current_embedding(), id) do page
+                Bonnie.app_html(page, app)
+            end
+            return Oxygen.html(fragment; headers = [cache_control])
+        catch err
+            err isa Bonnie.PageUnavailable || rethrow()
+            return HTTP.Response(err.status, [cache_control, "HX-Refresh" => "true"])
         end
     end
-    return session
-end
 
-function htmx_bonito_helper(cb, req, app)
-    if is_htmx(req)
-        sid = HTTP.header(req.headers, "Bonito-Session-ID")
-        parent = get_bonito_session(CONTEXT[], sid)
-        if parent === nothing
-            @info "new parent"
-            app_html = sprint(io -> show_html(io, app))
-            new_parent_sid = app.session[].id
-            app_html *= "<script>window.current_bonito_session_id = \"$new_parent_sid\";</script>\n"
-        else
-            @info "old parent"
-            app_html = sprint(io -> show_html(io, app; parent=parent))
-        end
-        return app_html
-    else
-        app_html = sprint(io-> show_html(io, app))
-        return cb(app_html)
+    return Bonnie.render_page() do page
+        # Keep the websocket's bootstrap outside the plot panel htmx replaces.
+        bootstrap = Bonnie.head_content(page)
+        fragment = Bonnie.app_html(page, app)
+        response = render_template(bootstrap, fragment, Bonnie.page_id(page))
+        HTTP.setheader(response, cache_control)
+        return response
     end
 end
 
@@ -62,7 +52,6 @@ end
     item_bank, question_bank = datasets_parsed
 
     WGLMakie.activate!()
-    force_asset_server!(NoServer())
     items = [parse(Int, value) for (name, value) in param_pairs if name == "item"]
     if isempty(items)
         items = eachindex(item_bank)
@@ -78,16 +67,16 @@ end
             items=items
         )
     end
-    htmx_bonito_helper(req, app) do app_html
+    render_inspect_plot(req, app) do bootstrap, plot_html, page_id
         items = eachindex(item_bank)
-        sid = app.session[].id
 
         return templates["inspect/inspect_items.html"](
             init=Dict(
-                "sid" => sid,
+                "bonnie_bootstrap" => bootstrap,
+                "page_id" => page_id,
                 "item_bank" => item_bank,
                 "question_bank" => question_bank,
-                "plot_html" => app_html,
+                "plot_html" => plot_html,
                 "items" => items,
                 "test" => test
             )
@@ -105,15 +94,19 @@ end
     integrator = Integrators.even_grid(-6.0, 6.0, mirtcat_quadpts(1))
     ability_integrator = AbilityIntegrator(integrator)
     lh_ability_est = LikelihoodAbilityEstimator()
-    prior_ability_est = PriorAbilityEstimator(std_normal)
-    bare_responses = BareResponses(ResponseType(item_bank), Int[], Bool[])
+    prior_ability_est = PosteriorAbilityEstimator(std_normal)
+    bare_responses = BareResponses(ResponseType(item_bank))
     for item in eachindex(item_bank)
         name = "item-$item"
         if !(name in keys(params)) || params[name] == "unanswered"
             continue
         end
-        response = params[name] == "correct" ? true : false
-        add_response!(bare_responses, ComputerAdaptiveTesting.Responses.Response(ResponseType(item_bank), item, response))
+        response = inspect_response(item_bank, item, params[name])
+        add_response!(
+            bare_responses,
+            ComputerAdaptiveTesting.Responses.Response(
+                ResponseType(item_bank), item, response),
+        )
     end
 
     tracked_responses = TrackedResponses(bare_responses, item_bank)
@@ -130,21 +123,51 @@ end
         )
     end
 
-    htmx_bonito_helper(req, app) do app_html
-        sid = app.session[].id
-        items = eachindex(item_bank)
+    render_inspect_plot(req, app) do bootstrap, plot_html, page_id
+        rows = [
+            (item = item, options = inspect_response_options(item_bank, item))
+            for item in eachindex(item_bank)
+        ]
 
         return templates["inspect/inspect_outcomes.html"](
             init=Dict(
-                "sid" => sid,
+                "bonnie_bootstrap" => bootstrap,
+                "page_id" => page_id,
                 "item_bank" => item_bank,
                 "question_bank" => question_bank,
-                "plot_html" => app_html,
-                "items" => items,
+                "plot_html" => plot_html,
+                "rows" => rows,
                 "test" => test
             )
         )
     end
+end
+
+function inspect_response_options(item_bank, item)
+    rt = ResponseType(item_bank)
+    ir = ItemResponse(item_bank, item)
+    if rt isa BooleanResponse
+        return [
+            (id = "correct", value = "correct", label = "✔️", response = true),
+            (id = "incorrect", value = "incorrect", label = "❌", response = false),
+        ]
+    end
+    return [
+        (
+            id = "category-$response",
+            value = string(response),
+            label = "Category $response",
+            response = response,
+        )
+        for response in responses(ir)
+    ]
+end
+
+function inspect_response(item_bank, item, value)
+    for option in inspect_response_options(item_bank, item)
+        option.value == value && return option.response
+    end
+    throw(ArgumentError("invalid response '$value' for item $item"))
 end
 
 @get "/preview" function preview(req)
