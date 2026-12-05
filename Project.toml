@@ -37,15 +37,13 @@ WGLMakie = "276b4fcb-3e11-5398-bf8b-a0c2d153d008"
 
 [sources]
 Bonnie = {url = "https://github.com/frankier/Bonnie.jl", rev = "64afd4c5a868b3de19a85bc15a45e1edbce349a0"}
-# Browser driver for the end-to-end suite (test-only); not registered yet.
-Playwright = {url = "https://github.com/frankier/playwright-julia"}
 
 [compat]
 Bonito = "~5.3.0"
 HTTP = "2.16"
 Oxygen = "1.11"
 PNGFiles = "0.4"
-Playwright = "0.1"
+Playwright = "=0.1.0"
 Profile = "1"
 Sockets = "1"
 Test = "1"

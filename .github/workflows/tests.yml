@@ -35,21 +35,23 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/.playwright
-          # Keyed on the driver version, so a Playwright bump invalidates the
-          # cache instead of restoring browsers the new driver cannot use.
-          key: playwright-${{ runner.os }}-1.61.1-${{ matrix.browser }}
+          # Match the registered Playwright.jl version in Project.toml.
+          key: playwright-${{ runner.os }}-jl-0.1.0-${{ matrix.browser }}
 
       - uses: julia-actions/julia-buildpkg@v1
 
-      # Playwright.jl is a test-only dependency, so it is not loadable outside
-      # Pkg.test(); bin/install.jl is the standalone entry point and activates
-      # its own checkout. Only the engine this job drives is downloaded.
+      # Install browsers from the same registered release as the test suite.
+      # Use a temporary environment because Playwright is a test-only dependency.
       - name: Install Playwright driver and browsers
         if: steps.browsers.outputs.cache-hit != 'true'
         run: |
-          git clone --depth 1 https://github.com/frankier/playwright-julia \
-            "$RUNNER_TEMP/playwright-julia"
-          julia "$RUNNER_TEMP/playwright-julia/bin/install.jl" ${{ matrix.browser }}
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp=true)
+            Pkg.add(name="Playwright", version=v"0.1.0")
+            using Playwright
+            Playwright.install(; browsers=[ARGS[1]])
+          ' ${{ matrix.browser }}
 
       - name: Install xvfb (firefox WebGL under a virtual display)
         # Firefox's `--headless` is hit-or-miss for WebGL — sometimes it

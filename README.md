@@ -8,7 +8,7 @@ Tests
 -----
 
 The test suite drives a real CATServe server in a real browser through
-[Playwright.jl](https://github.com/frankier/playwright-julia). It needs the
+[Playwright.jl](https://github.com/frankier/Playwright.jl). It needs the
 `dummy8` item banks, which it generates itself if `datasets/` does not have
 them, and a Playwright browser, which Playwright downloads on first use:
 
